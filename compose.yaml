@@ -26,5 +26,34 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-3000}:3000"
 
+  test-db:
+    profiles: [test]
+    image: postgres:18
+    environment:
+      POSTGRES_DB: sala_livre_test
+      POSTGRES_USER: sala_livre
+      POSTGRES_PASSWORD: sala_livre_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sala_livre -d sala_livre_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql
+    ports:
+      - "127.0.0.1::5432"
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: development
+    depends_on:
+      test-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sala_livre:sala_livre_test@test-db:5432/sala_livre_test
+    command: ["npm", "test"]
+
 volumes:
   database:
