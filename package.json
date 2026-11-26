@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "migration:run": "typeorm migration:run -d dist/database/data-source.js",
+    "admin:create": "node dist/auth/create-admin.js",
     "test": "jest --runInBand"
   },
   "dependencies": {

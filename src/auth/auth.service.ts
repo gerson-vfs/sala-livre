@@ -15,12 +15,15 @@ export class AuthService {
     private readonly jwt: JwtService,
   ) {}
 
-  async register(credentials: CredentialsDto): Promise<Pick<User, 'id' | 'email' | 'role'>> {
+  async register(
+    credentials: CredentialsDto,
+    role = UserRole.User,
+  ): Promise<Pick<User, 'id' | 'email' | 'role'>> {
     try {
       const user = await this.users.save({
         email: credentials.email,
         passwordHash: await hash(credentials.password, 12),
-        role: UserRole.User,
+        role,
       });
       return { id: user.id, email: user.email, role: user.role };
     } catch (error) {

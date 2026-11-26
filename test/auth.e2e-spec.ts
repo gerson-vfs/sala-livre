@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { User } from '../src/users/user.entity';
+import { AuthService } from '../src/auth/auth.service';
+import { User, UserRole } from '../src/users/user.entity';
 import { useTestApp } from './support/test-app';
 
 const credentials = { email: 'Member@example.com', password: 'a-strong-password' };
@@ -35,6 +36,18 @@ describe('Authentication', () => {
     );
     expect(payload).toMatchObject({ sub: registered.body.id, role: 'user' });
     expect(payload.exp - payload.iat).toBe(3600);
+  });
+
+  it('allows local administrator provisioning and issues an admin token', async () => {
+    const adminCredentials = { ...credentials, email: 'admin@example.com' };
+    const user = await context.app.get(AuthService).register(adminCredentials, UserRole.Admin);
+    expect(user.role).toBe('admin');
+
+    const response = await api().post('/auth/login').send(adminCredentials).expect(200);
+    const payload = JSON.parse(
+      Buffer.from(response.body.accessToken.split('.')[1], 'base64url').toString(),
+    );
+    expect(payload).toMatchObject({ sub: user.id, role: 'admin' });
   });
 
   it('rejects duplicate emails regardless of case', async () => {
