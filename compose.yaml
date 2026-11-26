@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: sala_livre
+      POSTGRES_USER: sala_livre
+      POSTGRES_PASSWORD: sala_livre_local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sala_livre -d sala_livre"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - database:/var/lib/postgresql
+
+  api:
+    build:
+      context: .
+      target: production
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sala_livre:sala_livre_local@db:5432/sala_livre
+      JWT_SECRET: ${JWT_SECRET:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"
+
+volumes:
+  database:
