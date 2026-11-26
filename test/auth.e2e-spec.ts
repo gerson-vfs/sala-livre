@@ -77,6 +77,27 @@ describe('Authentication', () => {
     });
   });
 
+  it.each(['register', 'login'])('rejects malformed Unicode in a password during %s', async (endpoint) => {
+    const response = await api()
+      .post('/auth/' + endpoint)
+      .send({ ...credentials, password: 'password\uD800' })
+      .expect(400);
+    expect(response.body).toEqual({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      message: expect.stringContaining('valid Unicode'),
+    });
+  });
+
+  it.each([
+    [8, 'é'.repeat(4)],
+    [72, '💡'.repeat(18)],
+  ])('accepts a valid Unicode password of %i UTF-8 bytes', async (_bytes, password) => {
+    const input = { ...credentials, password };
+    await api().post('/auth/register').send(input).expect(201);
+    await api().post('/auth/login').send(input).expect(200);
+  });
+
   it('returns the same unauthorized response for invalid credentials', async () => {
     await api().post('/auth/register').send(credentials).expect(201);
     const wrongPassword = await api()
