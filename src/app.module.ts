@@ -5,9 +5,10 @@ import { AuthModule } from './auth/auth.module';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { Clock } from './common/clock';
 import { databaseOptions } from './database/database-options';
+import { RoomsModule } from './rooms/rooms.module';
 
 @Module({
-  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule],
+  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseOptions }), AuthModule, RoomsModule],
   providers: [
     Clock,
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
