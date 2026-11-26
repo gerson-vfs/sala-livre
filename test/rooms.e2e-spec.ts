@@ -70,6 +70,35 @@ describe('Rooms', () => {
     await api().post('/rooms').auth(admin.token, { type: 'bearer' }).send(body).expect(400);
   });
 
+  it.each(['name', 'location'])('rejects a null character in %s on creation', async (field) => {
+    const admin = await createActor(context, UserRole.Admin);
+    const response = await api()
+      .post('/rooms')
+      .auth(admin.token, { type: 'bearer' })
+      .send({ ...room, [field]: 'Room\u0000text' })
+      .expect(400);
+    expect(response.body).toEqual({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      message: expect.stringContaining(field + ' must not contain null characters'),
+    });
+  });
+
+  it.each(['name', 'location'])('rejects a null character in %s on update', async (field) => {
+    const admin = await createActor(context, UserRole.Admin);
+    const existing = await createRoom(context.database);
+    const response = await api()
+      .patch('/rooms/' + existing.id)
+      .auth(admin.token, { type: 'bearer' })
+      .send({ [field]: 'Room\u0000text' })
+      .expect(400);
+    expect(response.body).toEqual({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      message: expect.stringContaining(field + ' must not contain null characters'),
+    });
+  });
+
   it('validates room IDs, update fields, and pagination', async () => {
     const admin = await createActor(context, UserRole.Admin);
     const existing = await createRoom(context.database);

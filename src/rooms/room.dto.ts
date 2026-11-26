@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform } from 'class-transformer';
-import { IsInt, IsString, Length, Max, Min } from 'class-validator';
+import { IsInt, IsString, Length, Max, Min, NotContains } from 'class-validator';
 import { MAX_DATABASE_INTEGER } from '../common/id-params.dto';
 
 function trimText({ value }: { value: unknown }): unknown {
@@ -11,6 +11,7 @@ export class CreateRoomDto {
   @Transform(trimText)
   @IsString()
   @Length(1, 120)
+  @NotContains('\u0000', { message: '$property must not contain null characters.' })
   name!: string;
 
   @IsInt()
@@ -21,6 +22,7 @@ export class CreateRoomDto {
   @Transform(trimText)
   @IsString()
   @Length(1, 120)
+  @NotContains('\u0000', { message: '$property must not contain null characters.' })
   location!: string;
 }
 
