@@ -1,14 +1,17 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
-import { DataSource, MoreThan } from 'typeorm';
+import { DataSource, LessThan, MoreThan, Repository, type FindOptionsWhere } from 'typeorm';
+import type { AuthenticatedUser } from '../auth/access';
 import { ApiException } from '../common/api-exception';
 import { bookingWindow } from '../common/booking-window';
 import { Clock } from '../common/clock';
 import { RESERVATION_OVERLAP_CONSTRAINT } from '../database/migrations/1760000000001-prevent-overlapping-reservations';
 import { matchesPostgresError } from '../database/postgres-error';
 import { Room, RoomStatus } from '../rooms/room.entity';
-import { User } from '../users/user.entity';
+import { User, UserRole } from '../users/user.entity';
 import { CreateReservationDto } from './create-reservation.dto';
+import { ReservationQuery } from './reservation-query.dto';
 import { Reservation, ReservationStatus } from './reservation.entity';
 
 const MINUTE_MS = 60_000;
@@ -18,6 +21,7 @@ export class ReservationsService {
   constructor(
     private readonly database: DataSource,
     private readonly clock: Clock,
+    @InjectRepository(Reservation) private readonly reservations: Repository<Reservation>,
   ) {}
 
   async create(userId: number, input: CreateReservationDto): Promise<Reservation> {
@@ -80,6 +84,68 @@ export class ReservationsService {
       }
       throw error;
     }
+  }
+
+  async list(actor: AuthenticatedUser, query: ReservationQuery) {
+    const { roomId, userId, from, to } = query;
+    const where: FindOptionsWhere<Reservation> = {};
+
+    if (actor.role === UserRole.User) {
+      if ([roomId, userId, from, to].some((filter) => filter !== undefined)) {
+        throw new ApiException(HttpStatus.FORBIDDEN, 'RESERVATION_FILTERS_FORBIDDEN', 'Only administrators can filter reservations.');
+      }
+      where.userId = actor.id;
+    } else {
+      if (roomId !== undefined) where.roomId = roomId;
+      if (userId !== undefined) where.userId = userId;
+
+      if (from !== undefined || to !== undefined) {
+        if (from === undefined || to === undefined || new Date(from) >= new Date(to)) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, 'INVALID_DATE_FILTER', 'Provide both from and to with from earlier than to.');
+        }
+        where.startAt = LessThan(new Date(to));
+        where.endAt = MoreThan(new Date(from));
+      }
+    }
+
+    const [items, total] = await this.reservations.findAndCount({
+      where,
+      order: { id: 'ASC' },
+      skip: query.offset,
+      take: query.limit,
+    });
+    return { items, page: query.page, limit: query.limit, total };
+  }
+
+  async cancel(actor: AuthenticatedUser, id: number): Promise<void> {
+    await this.database.transaction(async (manager) => {
+      const reservations = manager.getRepository(Reservation);
+      const reservation = await reservations.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!reservation) {
+        throw new ApiException(HttpStatus.NOT_FOUND, 'RESERVATION_NOT_FOUND', 'Reservation was not found.');
+      }
+      if (actor.role === UserRole.User && reservation.userId !== actor.id) {
+        throw new ApiException(HttpStatus.FORBIDDEN, 'RESERVATION_FORBIDDEN', 'You can only cancel your own reservations.');
+      }
+      if (reservation.status === ReservationStatus.Cancelled) {
+        throw new ApiException(HttpStatus.CONFLICT, 'RESERVATION_ALREADY_CANCELLED', 'The reservation is already cancelled.');
+      }
+
+      const notice = reservation.startAt.getTime() - this.clock.now().getTime();
+      if (notice < 60 * MINUTE_MS) {
+        throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'CANCELLATION_TOO_LATE',
+          'Reservations must be cancelled at least one hour before they start.',
+        );
+      }
+
+      await reservations.update(id, { status: ReservationStatus.Cancelled });
+    });
   }
 
   private validateBookingWindow(startAt: Date, endAt: Date): void {
