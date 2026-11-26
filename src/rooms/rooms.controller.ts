@@ -3,16 +3,26 @@ import { Roles } from '../auth/access';
 import { IdParams } from '../common/id-params.dto';
 import { PaginationQuery } from '../common/pagination-query.dto';
 import { UserRole } from '../users/user.entity';
+import { AvailabilityQuery } from './availability-query.dto';
+import { AvailabilityService } from './availability.service';
 import { CreateRoomDto, UpdateRoomDto } from './room.dto';
 import { RoomsService } from './rooms.service';
 
 @Controller('rooms')
 export class RoomsController {
-  constructor(private readonly rooms: RoomsService) {}
+  constructor(
+    private readonly rooms: RoomsService,
+    private readonly availability: AvailabilityService,
+  ) {}
 
   @Get()
   list(@Query() query: PaginationQuery) {
     return this.rooms.list(query);
+  }
+
+  @Get(':id/availability')
+  getAvailability(@Param() { id }: IdParams, @Query() { date }: AvailabilityQuery) {
+    return this.availability.get(id, date);
   }
 
   @Post()
