@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Sala Livre",
-    "description": "Local workflow for the Sala Livre meeting-room API. Start the API with `docker compose up --build`. Provision the administrator with the example credentials before running the collection:\n\n```sh\nADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=local-example-password \\\n  docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD api npm run admin:create\n```\n\nRun the collection from top to bottom against a local or test database. It registers a new member, creates a room and a booking, cancels the booking, and deactivates the room. The member and test records remain in the database. To use an existing member, set `memberEmail` and `memberPassword`, then skip registration. Change `baseUrl` if the API runs on a different port. Leave `bookingDate` empty to use tomorrow in America/Fortaleza.",
+    "description": "Local workflow for the Sala Livre meeting-room API. Start the API with `docker compose up --build`. Provision the administrator with the example credentials before running the collection:\n\n```sh\nADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=local-example-password \\\n  docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD api npm run admin:create\n```\n\nImport `sala-livre-local.postman_environment.json` and select the Sala Livre - Local environment. Login, room creation, and reservation creation save tokens and IDs in the selected environment. Run the collection from top to bottom against a local or test database. It registers a new member, creates a room and a booking, cancels the booking, and deactivates the room. The member and test records remain in the database. To use an existing member, set `memberEmail` and `memberPassword`, then skip registration. Change `baseUrl` if the API runs on a different port. Leave `bookingDate` empty to use tomorrow in America/Fortaleza.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -12,66 +12,12 @@
         "exec": [
           "// Shift UTC to Fortaleza (UTC-03:00) before selecting the next calendar day.",
           "const tomorrowInFortaleza = new Date(Date.now() + (24 - 3) * 60 * 60 * 1000);",
-          "const day = pm.variables.get(\"bookingDate\") || tomorrowInFortaleza.toISOString().slice(0, 10);",
+          "const day = pm.environment.get(\"bookingDate\") || tomorrowInFortaleza.toISOString().slice(0, 10);",
           "pm.variables.set(\"availabilityDate\", day);",
           "pm.variables.set(\"bookingStart\", day + \"T10:00:00-03:00\");",
           "pm.variables.set(\"bookingEnd\", day + \"T11:00:00-03:00\");"
         ]
       }
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000"
-    },
-    {
-      "key": "adminEmail",
-      "value": "admin@example.com"
-    },
-    {
-      "key": "adminPassword",
-      "value": "local-example-password"
-    },
-    {
-      "key": "memberEmail",
-      "value": ""
-    },
-    {
-      "key": "memberPassword",
-      "value": "local-member-password"
-    },
-    {
-      "key": "registeredMemberEmail",
-      "value": ""
-    },
-    {
-      "key": "memberToken",
-      "value": ""
-    },
-    {
-      "key": "adminToken",
-      "value": ""
-    },
-    {
-      "key": "roomId",
-      "value": ""
-    },
-    {
-      "key": "reservationId",
-      "value": ""
-    },
-    {
-      "key": "bookingDate",
-      "value": ""
-    },
-    {
-      "key": "page",
-      "value": "1"
-    },
-    {
-      "key": "limit",
-      "value": "20"
     }
   ],
   "item": [
@@ -86,9 +32,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const email = pm.variables.get(\"memberEmail\") || pm.variables.replaceIn(\"postman-{{$guid}}@example.com\");",
+                  "const email = pm.environment.get(\"memberEmail\") || pm.variables.replaceIn(\"postman-{{$guid}}@example.com\");",
                   "pm.variables.set(\"emailJson\", JSON.stringify(email));",
-                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.variables.get(\"memberPassword\")));"
+                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.environment.get(\"memberPassword\")));"
                 ]
               }
             },
@@ -102,7 +48,7 @@
                   "});",
                   "if (pm.response.code === 201) {",
                   "  const body = pm.response.json();",
-                  "  pm.collectionVariables.set(\"registeredMemberEmail\", body.email);",
+                  "  pm.environment.set(\"registeredMemberEmail\", body.email);",
                   "}"
                 ]
               }
@@ -148,9 +94,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const email = pm.variables.get(\"memberEmail\") || pm.variables.get(\"registeredMemberEmail\");",
+                  "const email = pm.environment.get(\"memberEmail\") || pm.environment.get(\"registeredMemberEmail\");",
                   "pm.variables.set(\"emailJson\", JSON.stringify(email));",
-                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.variables.get(\"memberPassword\")));"
+                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.environment.get(\"memberPassword\")));"
                 ]
               }
             },
@@ -164,7 +110,7 @@
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const body = pm.response.json();",
-                  "  pm.collectionVariables.set(\"memberToken\", body.accessToken);",
+                  "  pm.environment.set(\"memberToken\", body.accessToken);",
                   "}"
                 ]
               }
@@ -210,8 +156,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.variables.set(\"emailJson\", JSON.stringify(pm.variables.get(\"adminEmail\")));",
-                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.variables.get(\"adminPassword\")));"
+                  "pm.variables.set(\"emailJson\", JSON.stringify(pm.environment.get(\"adminEmail\")));",
+                  "pm.variables.set(\"passwordJson\", JSON.stringify(pm.environment.get(\"adminPassword\")));"
                 ]
               }
             },
@@ -225,7 +171,7 @@
                   "});",
                   "if (pm.response.code === 200) {",
                   "  const body = pm.response.json();",
-                  "  pm.collectionVariables.set(\"adminToken\", body.accessToken);",
+                  "  pm.environment.set(\"adminToken\", body.accessToken);",
                   "}"
                 ]
               }
@@ -281,7 +227,7 @@
                   "});",
                   "if (pm.response.code === 201) {",
                   "  const body = pm.response.json();",
-                  "  pm.collectionVariables.set(\"roomId\", body.id);",
+                  "  pm.environment.set(\"roomId\", body.id);",
                   "}"
                 ]
               }
@@ -493,7 +439,7 @@
                   "});",
                   "if (pm.response.code === 201) {",
                   "  const body = pm.response.json();",
-                  "  pm.collectionVariables.set(\"reservationId\", body.id);",
+                  "  pm.environment.set(\"reservationId\", body.id);",
                   "}"
                 ]
               }
